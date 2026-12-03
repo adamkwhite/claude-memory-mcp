@@ -18,13 +18,16 @@ sweep exists for. Prevention for enumerable facts, sweep for behavioural ones.
 
 **Claude Memory MCP** is a universal conversation memory system that provides persistent storage and intelligent search across multiple AI platforms. Originally designed for Claude, it now supports ChatGPT, Cursor AI, and custom formats through an extensible architecture.
 
-## Current Status (August 20, 2026)
+## Current Status (December 2, 2026)
 
 **Branch**: `main`
-**Recent Work**: SonarCloud debt cleared to zero (#232, via #238–#240/#244/#247) and
+**Recent Work**: **0.1.3 released** (#279), shipping #278: search scores whole tokens instead of
+substrings, an exact title match ranks first, both search paths share one tokenizer
+(`search_terms.py`), and `add_conversation` returns `id` for read-after-write.
+Earlier (August 2026): SonarCloud debt cleared to zero (#232, via #238–#240/#244/#247) and
 `scripts/switch_mcp_config.py` added to repoint MCP configs at the published console script
 (#245/#246) — the #225 package move broke every config that launched the server as a loose file.
-Before that: **published to PyPI as `universal-memory-mcp`** (#230, tag `v0.1.0`; now 0.1.2),
+Before that: **published to PyPI as `universal-memory-mcp`** (#230, tag `v0.1.0`),
 which required #225 — the wheel had been shipping without the application. See `todos.md`.
 **Test Coverage**: run `pytest -q | tail -1` for the local count and read the `Tests (Windows)` job for the CI one — both were restated here and both had already drifted. Windows carries a small number of deliberate POSIX-only skips (see the quality-gate section). Coverage: **SonarCloud is authoritative**, not a local `.coverage` file; ≥80% required on new code.
 
@@ -309,11 +312,11 @@ Locally, use whatever venv you have — this repo's checked-in venvs (`.venv/`, 
 # Run tests
 python -m pytest tests/test_100_percent_coverage.py --cov=src --cov-report=xml
 
-# Install dependencies
-python -m pip install -r requirements.txt
+# Install dependencies (there is no requirements.txt; pyproject.toml is the source)
+pip install -e .
 
-# Run server
-python src/universal_memory_mcp/server_fastmcp.py
+# Run server from the checkout (running the .py file directly fails: relative imports)
+python -m universal_memory_mcp.server_fastmcp
 
 # Create a virtual environment
 python3.12 -m venv .venv   # or any interpreter satisfying >=3.10
@@ -873,34 +876,21 @@ python3 -m venv claude-memory-mcp-venv
 source claude-memory-mcp-venv/bin/activate
 pip install -e .
 
-# Run server directly
-python3 src/universal_memory_mcp/server_fastmcp.py
+# Run server (as a module: `python .../server_fastmcp.py` fails on relative imports)
+python3 -m universal_memory_mcp.server_fastmcp
 
 # Enable console logging for debugging
-CLAUDE_MCP_CONSOLE_OUTPUT=true python3 src/universal_memory_mcp/server_fastmcp.py
-```
-
-**From src/ directory:**
-```bash
-# Create virtual environment (if not exists)
-python3 -m venv ../claude-memory-mcp-venv
-
-# Install dependencies and run server
-source ../claude-memory-mcp-venv/bin/activate && pip install -e .. && python3 server_fastmcp.py
-
-# Or if already installed, just run server
-source ../claude-memory-mcp-venv/bin/activate && python3 server_fastmcp.py
+CLAUDE_MCP_CONSOLE_OUTPUT=true python3 -m universal_memory_mcp.server_fastmcp
 ```
 
 ### **Claude Desktop Integration**
-Add to Claude Desktop MCP configuration:
+Add to Claude Desktop MCP configuration (after `uv tool install universal-memory-mcp`):
 ```json
 {
   "mcpServers": {
     "universal-memory-mcp": {
-      "command": "python",
-      "args": ["/absolute/path/to/universal-memory-mcp/src/universal_memory_mcp/server_fastmcp.py"],
-      "cwd": "/absolute/path/to/universal-memory-mcp"
+      "command": "universal-memory-mcp",
+      "args": []
     }
   }
 }
