@@ -452,6 +452,18 @@ def _format_consistency_section(consistency: dict | None) -> str:
             section += f"  - {consistency[key]} {label}\n"
     for key, paths in consistency.get("samples", {}).items():
         section += f"    e.g. {key}: {', '.join(paths)}\n"
+
+    # Repair is explicit by design (see check_consistency), so say what fixes what.
+    if consistency.get("index_missing") or consistency.get("orphan_files"):
+        section += (
+            "  Fix (additive, safe to re-run): restart the server to re-sync index.json, then\n"
+            "  python -m universal_memory_mcp.migrate_to_sqlite --storage-path <store> --use-data-dir\n"
+        )
+    if consistency.get("index_stale") or consistency.get("dangling_rows"):
+        section += (
+            "  Entries whose file is gone are not auto-removed: first confirm the storage path\n"
+            "  is correct and mounted, since a wrong path makes every file look missing.\n"
+        )
     return section
 
 

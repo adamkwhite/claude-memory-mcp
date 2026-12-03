@@ -256,6 +256,9 @@ class TestSearchStatsRendering:
         assert "conv_20260115_000000_4242.json" in response, "sample path is the evidence"
         # Categories at zero stay out of the way.
         assert "indexed rows whose file is gone" not in response
+        # Additive drift names its repair; the deletion caveat stays quiet.
+        assert "python -m universal_memory_mcp.migrate_to_sqlite" in response
+        assert "not auto-removed" not in response
 
     @pytest.mark.asyncio
     async def test_scan_failure_is_surfaced_not_swallowed(self, tool, server, monkeypatch):
@@ -268,3 +271,14 @@ class TestSearchStatsRendering:
         response = await tool()
 
         assert "Consistency Check Error: storage unreachable" in response
+
+
+def test_deletion_drift_warns_instead_of_offering_a_repair():
+    from universal_memory_mcp.server_fastmcp import _format_consistency_section
+
+    section = _format_consistency_section(
+        {"consistent": False, "index_stale": 2, "dangling_rows": 1, "samples": {}}
+    )
+
+    assert "not auto-removed" in section
+    assert "migrate_to_sqlite" not in section

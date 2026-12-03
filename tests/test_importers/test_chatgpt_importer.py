@@ -538,3 +538,93 @@ class TestChatGPTUniversalMetadata:
         """Standard exports without optional keys produce an empty dict."""
         conv = self.importer.parse_conversation(self._base_payload())
         assert conv["custom_fields"] == {}
+
+
+def _node(node_id, parent, children, role=None, parts=None, create_time=None):
+    message = None
+    if role is not None:
+        message = {
+            "id": node_id,
+            "author": {"role": role},
+            "content": {"content_type": "text", "parts": parts or []},
+            "create_time": create_time,
+        }
+    return {"id": node_id, "message": message, "parent": parent, "children": children}
+
+
+def _real_export_conversation():
+    """OpenAI's actual shape: mapping tree, epoch floats, a regenerated reply."""
+    return {
+        "id": "abc-123",
+        "title": "Real export",
+        "create_time": 1764600000.5,
+        "update_time": 1764600100.0,
+        "default_model_slug": "gpt-5",
+        "current_node": "a2",
+        "mapping": {
+            "root": _node("root", None, ["u1"]),
+            "u1": _node("u1", "root", ["a1", "a2"], "user", ["Hi", {"image": "x"}], 1764600001.0),
+            "a1": _node("a1", "u1", [], "assistant", ["Discarded draft"], 1764600002.0),
+            "a2": _node("a2", "u1", [], "assistant", ["Kept reply"], 1764600003.0),
+        },
+    }
+
+
+class TestRealChatGPTExport:
+    def test_top_level_list_import_follows_current_node(self, tmp_path):
+        export = tmp_path / "conversations.json"
+        export.write_text(json.dumps([_real_export_conversation()]), encoding="utf-8")
+
+        result = ChatGPTImporter(tmp_path).import_file(export)
+
+        assert result.success, result.errors
+        (saved_file,) = [p for p in tmp_path.rglob("*.json") if p != export]
+        saved = json.loads(saved_file.read_text(encoding="utf-8"))
+        assert [(m["role"], m["content"]) for m in saved["messages"]] == [
+            ("user", "Hi"),  # the image part is dropped, the text kept
+            ("assistant", "Kept reply"),  # the regenerated branch, not the draft
+        ]
+        assert saved["model"] == "gpt-5"
+        assert saved["date"].startswith("2025-12-01")
+
+    def test_missing_current_node_falls_back_to_last_leaf(self):
+        conv = _real_export_conversation()
+        del conv["current_node"]
+
+        messages = ChatGPTImporter._linearize_mapping(conv)
+
+        assert [m["content"] for m in messages] == ["Hi", "Kept reply"]
+
+    def test_cyclic_mapping_terminates(self):
+        conv = {
+            "current_node": "x",
+            "mapping": {
+                "x": _node("x", "y", [], "user", ["one"]),
+                "y": _node("y", "x", ["x"], "assistant", ["two"]),
+            },
+        }
+
+        assert len(ChatGPTImporter._linearize_mapping(conv)) == 2
+
+    def test_exporter_output_round_trips(self, tmp_path):
+        from universal_memory_mcp.exporters.chatgpt_exporter import ChatgptExporter
+
+        source = {
+            "id": "conv_1",
+            "title": "Round trip",
+            "date": "2026-12-01T10:00:00",
+            "messages": [
+                {"id": "m1", "role": "user", "content": "Question?"},
+                {"id": "m2", "role": "assistant", "content": "Answer."},
+            ],
+        }
+        exported = ChatgptExporter(tmp_path)._to_chatgpt(source)
+
+        assert ChatGPTImporter(tmp_path)._validate_chatgpt_format([exported])
+        parsed = ChatGPTImporter(tmp_path).parse_conversation(exported)
+
+        assert [(m["role"], m["content"]) for m in parsed["messages"]] == [
+            ("user", "Question?"),
+            ("assistant", "Answer."),
+        ]
+        assert parsed["title"] == "Round trip"
