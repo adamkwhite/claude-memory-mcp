@@ -9,6 +9,7 @@ or universal JSON formats.
 from .base_exporter import BaseExporter, ExportResult, Filters
 from .chatgpt_exporter import ChatgptExporter
 from .json_exporter import JsonExporter
+from .markdown_exporter import MarkdownExporter
 
 __all__ = [
     "BaseExporter",
@@ -16,4 +17,5 @@ __all__ = [
     "Filters",
     "JsonExporter",
     "ChatgptExporter",
+    "MarkdownExporter",
 ]

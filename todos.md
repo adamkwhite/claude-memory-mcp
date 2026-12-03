@@ -280,11 +280,13 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
 - ~~2.4.4 persisted JSON report~~ — done: `bulk_import_enhanced.py --report <file>`.
 
 *Export expansion (medium):*
-- CLI script `scripts/export_conversations.py` (argparse around exporters).
-- MCP tool wiring for `export_conversations` in `server_fastmcp.py`.
-- `src/exporters/cursor_exporter.py` mirroring `cursor_importer.py` (workspace/session structure).
-- `src/exporters/claude_exporter.py` (multi-variant: web/desktop/memory).
-- Markdown / PDF exporters (no schema validation needed; share `BaseExporter`).
+- ~~Export CLI~~ — done 2026-12-02 as `universal-memory-mcp export <file> --format json|chatgpt|markdown`
+  (`--from/--to/--platform/--limit`). On the console script, not in `scripts/`, so `uv tool` installs get it.
+- ~~Markdown exporter~~ — done 2026-12-02. PDF skipped: `pandoc` turns the Markdown into one.
+- MCP tool wiring for `export_conversations` — **deliberately not done**: every tool definition costs
+  context in every session (same reason `migrate_to_sqlite` is disabled), and export is an occasional
+  CLI job. Add only if an agent genuinely needs to export mid-conversation.
+- `cursor_exporter.py` / `claude_exporter.py` — not built: no consumer reads those formats back.
 - ~~Round-trip-able ChatGPT export~~ — **done 2026-12-02.** The importer was the broken side: it rejected real OpenAI exports (top-level list of `mapping` trees, epoch-float times) outright. It now reads them, following `current_node` through regenerations; exporter output re-imports intact.
 - True tree preservation in universal format — would require `parent_id`/`children_ids` on messages.
 - Per-message `platform_metadata` field so `model_slug`/`request_id` survive round-trips.

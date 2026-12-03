@@ -221,6 +221,14 @@ universal-memory-mcp config init   # write a default file (never overwrites)
 universal-memory-mcp config show   # effective values, plus which file and env vars set them
 ```
 
+To export stored conversations:
+
+```bash
+universal-memory-mcp export notes.md --format markdown --from 2026-11-01
+universal-memory-mcp export backup.json                  # universal JSON (default)
+universal-memory-mcp export chatgpt.json --format chatgpt --platform chatgpt --limit 50
+```
+
 Example:
 
 ```json
