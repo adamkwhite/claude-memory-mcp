@@ -614,3 +614,31 @@ class TestMain:
 
         rc = await bulk_import_enhanced.main()
         assert rc == 0
+
+
+class TestReport:
+    @pytest.mark.asyncio
+    async def test_report_flag_writes_every_error(self, tmp_path, monkeypatch):
+        export = _write_json(
+            tmp_path / "main.json",
+            [{"title": "Report test", "content": "body", "date": "2025-01-01"}],
+        )
+        report_path = tmp_path / "report.json"
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["bulk_import_enhanced.py", str(export), "--dry-run", "--report", str(report_path)],
+        )
+
+        assert await bulk_import_enhanced.main() == 0
+
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        assert report["dry_run"] is True
+        assert report["imported"] == 1
+        assert report["errors"] == []
+
+    def test_report_keeps_errors_the_printout_truncates(self):
+        importer = bulk_import_enhanced.EnhancedBulkImporter(dry_run=True)
+        importer.errors = [f"error {i}" for i in range(8)]
+
+        assert len(importer.report()["errors"]) == 8
