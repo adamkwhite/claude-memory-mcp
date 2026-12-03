@@ -14,7 +14,8 @@ historical handoffs. Substring counting was the deeper defect (`work` scored ins
 - [x] Fallback scores whole-token phrase matches; an exact normalized-title match sorts first.
 - [x] `add_conversation` result now carries `id`, so callers verify a write with
   `get_conversation(id)` instead of a relevance search.
-- [ ] **Release 0.1.3**, then on the work machine (Windows Codex, still on a pre-#225
+- [x] **Release 0.1.3** (#279), installed on the WSL machine.
+- [ ] On the work machine (Windows Codex, still on a pre-#225
   loose-file checkout with `CLAUDE_MEMORY_DISABLE_SQLITE=true`): `uv tool install
   universal-memory-mcp`, `scripts/switch_mcp_config.py --apply`, drop the SQLite off-switch,
   backfill with `migrate_to_sqlite.py --storage-path <store> --use-data-dir`, confirm
@@ -32,11 +33,10 @@ two guard predicates, closed a coverage gap), #248 (install section 94 → 56 li
 
 **Open**
 
-- [ ] **Cut a release when something user-visible lands.** `main` is ahead of the published
-  0.1.2 by this session's src changes (#244's suppression, #247's refactor) — both
-  behaviour-neutral, so there is no urgency. The reason to track it: every MCP server on both
-  machines now runs the **published** package, so nothing in `main` reaches them until a
-  `vX.Y.Z` tag plus `uv tool upgrade universal-memory-mcp`. **0.1.2 is spent; next is 0.1.3.**
+- [x] **Cut a release when something user-visible lands.** Done 2026-12-02: **0.1.3** (#279,
+  tag `v0.1.3`) shipped #278. Installed on the WSL machine, after finding the install was pinned
+  `==0.1.2` (see `CLAUDE.md`, "Confirm an upgrade with `uv tool list`"). **0.1.3 is spent; next
+  is 0.1.4.**
 - [ ] **Codex table name is still `claude-memory`** on the work machine, deliberately left.
   `switch_mcp_config.py` fixes the command but does not rename the Codex table, because that
   table owns four children (`.env`, three `.tools.*`) that would have to move with it. Purely
