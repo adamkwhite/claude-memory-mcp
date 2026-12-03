@@ -28,29 +28,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from ..schemas.chatgpt_schema import validate_chatgpt_export as _validate_chatgpt_export
 from .base_exporter import BaseExporter, ExportResult, Filters
-
-
-def _validate_chatgpt_export(data):
-    """Lazy proxy to ``schemas.chatgpt_schema.validate_chatgpt_export``.
-
-    Resolving the import inside the call (rather than at module load) keeps
-    static analysis from getting confused about whether the schemas module
-    is reached via ``src.schemas`` or just ``schemas`` (depending on how
-    the surrounding package was imported).
-    """
-    import importlib
-
-    for mod_name in ("schemas.chatgpt_schema", "src.schemas.chatgpt_schema"):
-        try:
-            mod = importlib.import_module(mod_name)
-        except ImportError:  # pragma: no cover - import wiring fallback
-            continue
-        return mod.validate_chatgpt_export(data)
-    raise ImportError(  # pragma: no cover - both import paths failed
-        "Could not locate schemas.chatgpt_schema"
-    )
-
 
 logger = logging.getLogger(__name__)
 

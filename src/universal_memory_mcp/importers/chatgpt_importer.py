@@ -62,8 +62,7 @@ class ChatGPTImporter(BaseImporter):
                 )
 
             # Process each conversation
-            conversations = data.get("conversations", [])
-            return self._process_conversations(conversations, file_path)
+            return self._process_conversations(self._conversations_of(data), file_path)
 
         except json.JSONDecodeError as e:
             return ImportResult(
@@ -160,10 +159,13 @@ class ChatGPTImporter(BaseImporter):
         create_time_str = raw_data.get("create_time", "")
         update_time_str = raw_data.get("update_time", "")
 
-        date = self._parse_timestamp(create_time_str) if create_time_str else datetime.now()
+        date = self._to_datetime(create_time_str) if create_time_str else datetime.now()
 
-        # Process messages
-        raw_messages = raw_data.get("messages", [])
+        # Process messages. Real exports carry a ``mapping`` tree, not a list.
+        if "messages" in raw_data or "mapping" not in raw_data:
+            raw_messages = raw_data.get("messages", [])
+        else:
+            raw_messages = self._linearize_mapping(raw_data)
         messages = []
         content_parts = []
 
@@ -180,7 +182,7 @@ class ChatGPTImporter(BaseImporter):
                 continue
 
             # Create standardized message
-            timestamp = self._parse_timestamp(msg_time_str) if msg_time_str else date
+            timestamp = self._to_datetime(msg_time_str) if msg_time_str else date
 
             message = self._create_message(
                 role=role,
@@ -291,8 +293,62 @@ class ChatGPTImporter(BaseImporter):
             custom.update(extra)
         return custom
 
+    @staticmethod
+    def _conversations_of(data: Any) -> list[Any]:
+        """The conversation list: a real export is a bare top-level list."""
+        return data if isinstance(data, list) else data.get("conversations", [])
+
+    def _to_datetime(self, value: Any) -> datetime:
+        """Parse an ISO string, or the epoch float real exports use."""
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(value)
+        return self._parse_timestamp(value)
+
+    @staticmethod
+    def _linearize_mapping(raw_data: dict[str, Any]) -> list[dict[str, Any]]:
+        """Flatten a ``mapping`` tree into the branch ending at ``current_node``.
+
+        Edited prompts and regenerations fork the tree; ``current_node`` is the
+        leaf the user last saw, so walking its parents yields the visible thread.
+        Non-text parts (images, tool payloads) are dropped.
+        """
+        mapping = raw_data.get("mapping") or {}
+        node_id = raw_data.get("current_node")
+        if node_id not in mapping:
+            # No usable pointer: fall back to the last leaf in file order.
+            leaves = [k for k, v in mapping.items() if not v.get("children")]
+            node_id = leaves[-1] if leaves else None
+
+        thread: list[dict[str, Any]] = []
+        seen: set[Any] = set()
+        while node_id in mapping and node_id not in seen:
+            seen.add(node_id)
+            node = mapping[node_id]
+            msg = node.get("message")
+            if isinstance(msg, dict):
+                parts = (msg.get("content") or {}).get("parts") or []
+                thread.append(
+                    {
+                        "id": msg.get("id"),
+                        "role": (msg.get("author") or {}).get("role", "unknown"),
+                        "content": "\n".join(p for p in parts if isinstance(p, str)),
+                        "create_time": msg.get("create_time") or "",
+                    }
+                )
+            node_id = node.get("parent")
+        thread.reverse()
+        return thread
+
     def _validate_chatgpt_format(self, data: Any) -> bool:
-        """Validate that data is in ChatGPT export format."""
+        """Validate that data is in ChatGPT export format.
+
+        Accepts the real OpenAI export (a top-level list of ``mapping``
+        conversations) and the ``{"conversations": [...]}`` wrapper with flat
+        ``messages`` lists.
+        """
+        if isinstance(data, list):
+            return self._validate_conversation_structure(data)
+
         if not isinstance(data, dict):
             return False
 
@@ -323,7 +379,7 @@ class ChatGPTImporter(BaseImporter):
     def _validate_messages_structure(self, conversation: dict[str, Any]) -> bool:
         """Validate messages structure within conversation."""
         if "messages" not in conversation:
-            return False
+            return isinstance(conversation.get("mapping"), dict)
 
         messages = conversation["messages"]
         if not isinstance(messages, list):
@@ -346,6 +402,8 @@ class ChatGPTImporter(BaseImporter):
         # Check if there's model info in the conversation
         if "model" in conversation_data:
             return conversation_data["model"]
+        if conversation_data.get("default_model_slug"):
+            return conversation_data["default_model_slug"]
 
         # Check messages for model hints
         messages = conversation_data.get("messages", [])
