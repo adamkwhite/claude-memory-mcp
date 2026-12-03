@@ -92,6 +92,13 @@ machine, all 10 live MCP tools served through the published console script.
 `uv tool upgrade universal-memory-mcp`. When a fix appears not to take effect in an MCP tool,
 check this before debugging the code.
 
+**Confirm an upgrade with `uv tool list`, never the upgrade's own output.** An install made as
+`uv tool install universal-memory-mcp==X` records that pin in
+`$(uv tool dir)/universal-memory-mcp/uv-receipt.toml`, and `upgrade` then honours it forever:
+on 2026-12-02 it printed a long list of upgraded dependencies while the package stayed on 0.1.2,
+and said "Nothing to upgrade" after `uv cache clean`. Fix with
+`uv tool install --force universal-memory-mcp` (no `==`), then re-run `/mcp` in each session.
+
 ### Publishing (#226, #229, #230)
 
 Live on PyPI: https://pypi.org/project/universal-memory-mcp/ — `uv tool install universal-memory-mcp`
