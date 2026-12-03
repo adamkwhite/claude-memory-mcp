@@ -554,3 +554,75 @@ class TestHelpers:
         assert "text" in VALID_LOG_FORMATS
         assert "json" in VALID_LOG_FORMATS
         assert "INFO" in VALID_LOG_LEVELS
+
+
+class TestConfigCli:
+    def test_show_reports_effective_values_and_their_sources(self, tmp_path, capsys):
+        from universal_memory_mcp.config import cli
+
+        cfg_file = tmp_path / "config.json"
+        cfg_file.write_text(json.dumps({"log_level": "DEBUG"}), encoding="utf-8")
+
+        code = cli(["show"], config_file=cfg_file, env={"CLAUDE_MCP_LOG_FORMAT": "json"})
+
+        report = json.loads(capsys.readouterr().out)
+        assert code == 0
+        assert report["config_file"] == str(cfg_file)
+        assert report["environment_overrides"] == {"CLAUDE_MCP_LOG_FORMAT": "json"}
+        assert report["effective"]["log_level"] == "DEBUG"
+        assert report["effective"]["log_format"] == "json"
+
+    def test_show_names_an_absent_file(self, tmp_path, capsys):
+        from universal_memory_mcp.config import cli
+
+        assert cli(["show"], config_file=tmp_path / "none.json", env={}) == 0
+        assert "absent, defaults apply" in capsys.readouterr().out
+
+    def test_show_reports_a_malformed_file_instead_of_crashing(self, tmp_path, capsys):
+        from universal_memory_mcp.config import cli
+
+        bad = tmp_path / "config.json"
+        bad.write_text("{not json", encoding="utf-8")
+
+        assert cli(["show"], config_file=bad, env={}) == 1
+        assert "Invalid configuration" in capsys.readouterr().err
+
+    def test_init_writes_defaults_once_and_never_overwrites(self, tmp_path):
+        from universal_memory_mcp.config import cli
+
+        target = tmp_path / "nested" / "config.json"
+
+        assert cli(["init"], config_file=target) == 0
+        assert json.loads(target.read_text(encoding="utf-8")) == Config().to_dict()
+        target.write_text('{"log_level": "ERROR"}', encoding="utf-8")
+        assert cli(["init"], config_file=target) == 1
+        assert "ERROR" in target.read_text(encoding="utf-8")
+
+
+class TestConsoleEntryPoint:
+    def test_config_subcommand_does_not_start_the_server(self, monkeypatch):
+        import universal_memory_mcp.__main__ as entry
+
+        calls = []
+        monkeypatch.setattr(sys, "argv", ["universal-memory-mcp", "config", "show"])
+        monkeypatch.setattr("universal_memory_mcp.config.cli", lambda argv: calls.append(argv) or 0)
+        monkeypatch.setattr(
+            "universal_memory_mcp.server_fastmcp.main", lambda: pytest.fail("server started")
+        )
+
+        with pytest.raises(SystemExit) as exc:
+            entry.main()
+
+        assert exc.value.code == 0
+        assert calls == [["show"]]
+
+    def test_no_arguments_runs_the_server(self, monkeypatch):
+        import universal_memory_mcp.__main__ as entry
+
+        started = []
+        monkeypatch.setattr(sys, "argv", ["universal-memory-mcp"])
+        monkeypatch.setattr("universal_memory_mcp.server_fastmcp.main", lambda: started.append(1))
+
+        entry.main()
+
+        assert started == [1]

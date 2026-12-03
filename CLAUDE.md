@@ -254,7 +254,7 @@ Windows failure is environmental, read this — the first run found a real bug i
 - ✅ **CI/CD Pipeline**: GitHub Actions with SonarCloud integration fully operational
 
 ### Open architectural follow-ups (see `todos.md` for full list)
-- Round-trip-able ChatGPT export — current exporter emits `mapping` structure but importer expects flat `messages` list (asymmetric).
+- None open here. (The ChatGPT round-trip gap was closed 2026-12-02: the importer could not read *real* OpenAI exports at all, not just the exporter's output.)
 
 (Metadata-field FTS indexing — `tags`/`session_id`/`conversation_type` in `src/universal_memory_mcp/search_database.py` — was completed in PR #118. The project-wide mypy hook fix, dual `src.foo` ↔ `foo` import naming, was completed in PRs #156/#175 — the canonical bare-import migration; the hook now passes across all 68 files. Both previously listed here as open.)
 

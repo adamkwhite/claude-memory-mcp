@@ -30,8 +30,10 @@ files, parse any environment variables or create directories.  Call
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import sys
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
@@ -390,3 +392,52 @@ def _apply_overrides(cfg: Config, overrides: Mapping[str, Any], source: str) -> 
             coerced[key] = value
     # See `_apply_profile` for why this is cast.
     return cast(Config, replace(cfg, **coerced))
+
+
+# ---------------------------------------------------------------------------
+# Command line: ``universal-memory-mcp config show|init``
+# ---------------------------------------------------------------------------
+
+
+def cli(
+    argv: list[str],
+    config_file: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> int:
+    """Inspect or bootstrap the config file. Returns a process exit code.
+
+    ``show`` covers "get": it prints every effective value plus the file and
+    environment variables that produced it. There is no ``set``; edit the
+    JSON file, which ``init`` creates.
+    """
+    parser = argparse.ArgumentParser(prog="universal-memory-mcp config")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("show", help="print the effective configuration and its sources")
+    sub.add_parser("init", help="write a default config file (never overwrites)")
+    args = parser.parse_args(argv)
+
+    path = DEFAULT_CONFIG_FILE if config_file is None else config_file
+    env_map: Mapping[str, str] = os.environ if env is None else env
+
+    if args.command == "show":
+        try:
+            cfg = Config.load(config_file=path, env=env_map, validate=False)
+        except ConfigError as e:
+            print(f"Invalid configuration: {e}", file=sys.stderr)
+            return 1
+        names = [*Config.ENV_MAPPING.values(), "CLAUDE_MEMORY_DISABLE_SQLITE"]
+        report = {
+            "config_file": str(path) if path.exists() else f"{path} (absent, defaults apply)",
+            "environment_overrides": {n: env_map[n] for n in names if env_map.get(n)},
+            "effective": cfg.to_dict(),
+        }
+        print(json.dumps(report, indent=2))
+        return 0
+
+    if path.exists():
+        print(f"{path} already exists; not overwriting", file=sys.stderr)
+        return 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(Config().to_dict(), indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {path}")
+    return 0
