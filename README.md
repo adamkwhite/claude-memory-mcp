@@ -214,7 +214,14 @@ or project directory for safety.
 
 As an alternative to environment variables, settings can be placed in
 `~/.claude-memory/config.json`. The file is optional — a missing file falls
-back to platform-profile/built-in defaults. Example:
+back to platform-profile/built-in defaults.
+
+```bash
+universal-memory-mcp config init   # write a default file (never overwrites)
+universal-memory-mcp config show   # effective values, plus which file and env vars set them
+```
+
+Example:
 
 ```json
 {
