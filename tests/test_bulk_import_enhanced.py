@@ -37,6 +37,7 @@ _spec.loader.exec_module(bulk_import_enhanced)
 
 EnhancedBulkImporter = bulk_import_enhanced.EnhancedBulkImporter
 PlatformType = bulk_import_enhanced.PlatformType
+ConversationMemoryServer = bulk_import_enhanced.ConversationMemoryServer
 
 
 # ---------------------------------------------------------------------------
@@ -642,3 +643,69 @@ class TestReport:
         importer.errors = [f"error {i}" for i in range(8)]
 
         assert len(importer.report()["errors"]) == 8
+
+
+class TestRerunSkipsAlreadyImported:
+    """A re-run after a partial import must not duplicate what already landed."""
+
+    @staticmethod
+    def _export(tmp_path):
+        def conv(cid, text):
+            return {
+                "id": cid,
+                "title": f"Conversation {cid}",
+                "create_time": 1764600000.0,
+                "current_node": "a",
+                "mapping": {
+                    "u": {
+                        "id": "u",
+                        "parent": None,
+                        "children": ["a"],
+                        "message": {
+                            "author": {"role": "user"},
+                            "content": {"parts": [text]},
+                        },
+                    },
+                    "a": {
+                        "id": "a",
+                        "parent": "u",
+                        "children": [],
+                        "message": {
+                            "author": {"role": "assistant"},
+                            "content": {"parts": ["reply"]},
+                        },
+                    },
+                },
+            }
+
+        return _write_json(tmp_path / "conversations.json", [conv("c1", "one"), conv("c2", "two")])
+
+    @pytest.mark.asyncio
+    async def test_second_run_imports_nothing_new(self, tmp_path):
+        store = ConversationMemoryServer(str(tmp_path / "store"), enable_sqlite=False)
+        export = self._export(tmp_path)
+
+        first = EnhancedBulkImporter(memory_server=store)
+        await first.run(export, requested_format="chatgpt")
+        second = EnhancedBulkImporter(memory_server=store)
+        await second.run(export, requested_format="chatgpt")
+
+        assert (first.imported_count, first.duplicate_count) == (2, 0)
+        assert (second.imported_count, second.duplicate_count) == (0, 2)
+        assert len(list(store.conversations_path.rglob("conv_*.json"))) == 2
+        assert second.report()["already_imported"] == 2
+
+    @pytest.mark.asyncio
+    async def test_dry_run_previews_duplicates_against_the_configured_store(
+        self, tmp_path, monkeypatch
+    ):
+        store_path = tmp_path / "store"
+        store = ConversationMemoryServer(str(store_path), enable_sqlite=False)
+        export = self._export(tmp_path)
+        await EnhancedBulkImporter(memory_server=store).run(export, requested_format="chatgpt")
+        monkeypatch.setenv("CLAUDE_MEMORY_PATH", str(store_path))
+
+        preview = EnhancedBulkImporter(dry_run=True)
+        await preview.run(export, requested_format="chatgpt")
+
+        assert (preview.imported_count, preview.duplicate_count) == (0, 2)
