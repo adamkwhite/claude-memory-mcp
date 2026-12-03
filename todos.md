@@ -282,7 +282,7 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
 - `src/exporters/cursor_exporter.py` mirroring `cursor_importer.py` (workspace/session structure).
 - `src/exporters/claude_exporter.py` (multi-variant: web/desktop/memory).
 - Markdown / PDF exporters (no schema validation needed; share `BaseExporter`).
-- Round-trip-able ChatGPT export — current `ChatgptExporter` emits `mapping` structure but `ChatGPTImporter` expects flat `messages` list. Either extend the importer or emit a hybrid.
+- ~~Round-trip-able ChatGPT export~~ — **done 2026-12-02.** The importer was the broken side: it rejected real OpenAI exports (top-level list of `mapping` trees, epoch-float times) outright. It now reads them, following `current_node` through regenerations; exporter output re-imports intact.
 - True tree preservation in universal format — would require `parent_id`/`children_ids` on messages.
 - Per-message `platform_metadata` field so `model_slug`/`request_id` survive round-trips.
 
