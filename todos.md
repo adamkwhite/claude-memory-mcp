@@ -235,7 +235,10 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
   installing from the real index, not just the local wheel: all 8 modules import, no leaked
   top-level names, console script answers a real `initialize`.
   **A version number can never be reused — the next release is 0.1.1 or later.**
-- [ ] Repair path for detected drift. `check_consistency()` reports only. Re-indexing an orphaned
+- [x] Repair path for detected drift — **closed 2026-12-02 as a hint, not a `--repair` flag.**
+  `get_search_stats` drift output now names the fix: restart (re-syncs `index.json`), then
+  `python -m universal_memory_mcp.migrate_to_sqlite`. Deletion drift gets a check-your-path
+  warning instead. Original note: `check_consistency()` reports only. Re-indexing an orphaned
   *file* is additive and safe; deleting a *row* whose file is missing is not — a mis-set
   `CLAUDE_MEMORY_PATH` or unmounted directory makes every file look missing, and an init-time
   repair would take the whole index with it. If built, it must be explicitly invoked, never
