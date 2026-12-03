@@ -2,6 +2,24 @@
 
 This file maintains persistent todos across Claude Code sessions.
 
+## Recent Session (December 2, 2026)
+
+**JSON-fallback search buried an exact title match.** `Session Handoff - 2026-12-01 - Work`
+was saved correctly but missing from the first 10 results. The fallback split the query on
+whitespace, so `-` became a term, and `str.count` scored it against every hyphen in long
+historical handoffs. Substring counting was the deeper defect (`work` scored inside `network`).
+
+- [x] New `search_terms.py`: one tokenizer for both paths. The FTS sanitizer and the
+  fallback now agree on what a term is (phrase per whitespace chunk, ≥2-char tokens).
+- [x] Fallback scores whole-token phrase matches; an exact normalized-title match sorts first.
+- [x] `add_conversation` result now carries `id`, so callers verify a write with
+  `get_conversation(id)` instead of a relevance search.
+- [ ] **Release 0.1.3**, then on the work machine (Windows Codex, still on a pre-#225
+  loose-file checkout with `CLAUDE_MEMORY_DISABLE_SQLITE=true`): `uv tool install
+  universal-memory-mcp`, `scripts/switch_mcp_config.py --apply`, drop the SQLite off-switch,
+  backfill with `migrate_to_sqlite.py --storage-path <store> --use-data-dir`, confirm
+  `get_search_stats` consistency is all-zero.
+
 ## Recent Session (August 20, 2026)
 
 **SonarCloud debt cleared to zero; MCP configs migrated on both machines.**
