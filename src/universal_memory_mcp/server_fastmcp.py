@@ -534,7 +534,7 @@ async def get_search_stats() -> str:
 
 
 def main() -> None:
-    """Console-script entry point (``universal-memory-mcp``).
+    """Run the MCP server. The console script reaches this via ``__main__``.
 
     Exists so the package can be launched without naming a file path. Running
     the module file directly no longer works — the modules use relative

@@ -287,7 +287,7 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
 - Per-message `platform_metadata` field so `model_slug`/`request_id` survive round-trips.
 
 *Configuration polish (medium):*
-- CLI commands for config (`get`, `set`, `show`, `init`) — todo 3.2.2.
+- ~~CLI commands for config~~ — done: `universal-memory-mcp config show|init` (2026-12-02); `show` covers get, `set` skipped (edit the JSON file).
 - Per-platform topic-extraction patterns and date-format handling under `PLATFORM_PROFILES` — todos 3.1.2 / 3.1.3.
 
 *Metadata polish (low):*
@@ -423,7 +423,7 @@ answer before it's buildable. Captured here so they don't get silently implement
 - [~] Implement centralized configuration management system (in progress)
   - [x] `src/config.py` module with `Config` dataclass, platform profiles, env+file loading, validation (PR: feature/central-config-module)
   - [x] Wire `Config.load()` into `server_fastmcp.py` / `logging_config.py` / `path_utils.py` (replace direct `os.getenv` calls) — PR #116
-  - [ ] CLI commands for config management (`get`, `set`, `show`, `init`) — follow-up (todos 3.2.2)
+  - [x] CLI commands for config management — `universal-memory-mcp config show|init` (2026-12-02); `show` covers get, `set` skipped (edit the JSON file)
   - [ ] Per-platform topic extraction patterns and date-format handling (todos 3.1.2 / 3.1.3) — follow-up
   - [x] Document configuration file format in README — PR #154 (README "Config file" precedence
     section and `~/.claude-memory/config.json` reference)
@@ -722,7 +722,7 @@ Transform this project from Claude-specific to universal AI assistant memory sys
 
 **3.2** User Configuration Management
 - [x] 3.2.1 Create configuration file in user's home directory
-- [ ] 3.2.2 Add CLI commands for configuration management
+- [x] 3.2.2 Add CLI commands for configuration management — `universal-memory-mcp config show|init` (2026-12-02); `show` covers get, `set` skipped (edit the JSON file)
 - [x] 3.2.3 Implement configuration validation and defaults
 - [x] 3.2.4 Add environment variable override support
 

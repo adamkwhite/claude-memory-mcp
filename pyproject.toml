@@ -53,7 +53,7 @@ dependencies = [
 # Lets an MCP config say `"command": "universal-memory-mcp"` instead of naming an
 # absolute path into the source tree — which is what broke when #225 moved the
 # modules into a package (relative imports cannot be run as a loose script).
-universal-memory-mcp = "universal_memory_mcp.server_fastmcp:main"
+universal-memory-mcp = "universal_memory_mcp.__main__:main"
 
 [project.urls]
 Homepage = "https://github.com/adamkwhite/universal-memory-mcp"
