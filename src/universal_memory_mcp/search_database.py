@@ -8,11 +8,12 @@ extension for full-text search, replacing the linear search approach.
 
 import json
 import logging
-import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, ClassVar
+
+from .search_terms import query_phrases
 
 # Used by the FTS integrity check and by both count-reporting methods. Named
 # so the three of them cannot drift apart -- the #190 bug class turns on
@@ -606,16 +607,11 @@ class SearchDatabase:
         the meaning of the search. Split on whitespace, extract Unicode word
         tokens from each chunk, discard single-character tokens, and quote the
         remaining adjacent tokens as one phrase. Whitespace-separated chunks
-        retain the existing OR semantics.
+        retain the existing OR semantics. Tokenization is shared with the
+        linear-scan fallback via ``search_terms.query_phrases``.
         """
-        terms = []
-        for chunk in query.split():
-            tokens = [
-                term for term in re.findall(r"\w+", chunk, flags=re.UNICODE) if len(term) >= 2
-            ]
-            if tokens:
-                terms.append('"' + " ".join(tokens) + '"')
-        return " OR ".join(terms) if terms else None
+        phrases = query_phrases(query)
+        return " OR ".join('"' + " ".join(p) + '"' for p in phrases) if phrases else None
 
     def rebuild_fts_index(self):
         """Rebuild the FTS5 index (useful after bulk imports)."""

@@ -26,6 +26,7 @@ try:
 except ImportError:
     SQLITE_AVAILABLE = False
 
+from .search_terms import Phrase, count_phrase, query_phrases, tokens
 from .validators import validate_storage_path
 
 
@@ -472,6 +473,7 @@ class ConversationMemoryServer:
 
             return {
                 "status": "success",
+                "id": conversation_id,
                 "file_path": str(file_path),
                 "topics": topics,
                 "message": f"Conversation saved successfully with ID: {conversation_id}",
@@ -935,23 +937,27 @@ class ConversationMemoryServer:
 
     def _calculate_search_score(
         self,
-        query_terms: list[str],
-        content: str,
-        title: str,
-        topics: list[str],
+        phrases: list[Phrase],
+        content_tokens: list[str],
+        title_tokens: list[str],
+        topics: set[Phrase],
     ) -> int:
-        """Calculate relevance score for a conversation based on query terms"""
+        """Relevance score: whole-token phrase matches, never raw substrings.
+
+        Substring counting let ``work`` score inside ``network`` and let a
+        punctuation chunk such as ``-`` count every hyphen in a document.
+        """
         score = 0
-        for term in query_terms:
-            score += content.count(term) * 1
-            score += title.count(term) * 3
-            if term in topics:
+        for phrase in phrases:
+            score += count_phrase(content_tokens, phrase) * 1
+            score += count_phrase(title_tokens, phrase) * 3
+            if phrase in topics:
                 score += 5
         return score
 
     async def _process_conversation_for_search(
-        self, conv_info: dict, query_terms: list[str]
-    ) -> dict | None:
+        self, conv_info: dict, phrases: list[Phrase], query_tokens: list[str]
+    ) -> tuple[bool, dict] | None:
         """Process a single conversation for search results"""
         try:
             file_path = self.storage_path / conv_info["file_path"]
@@ -963,13 +969,13 @@ class ConversationMemoryServer:
                 conv_data = json.loads(content)
 
             content = conv_data.get("content", "").lower()
-            title = conv_data.get("title", "").lower()
-            topics = [t.lower() for t in conv_data.get("topics", [])]
+            title_tokens = tokens(conv_data.get("title", ""))
+            topics = {tuple(tokens(t)) for t in conv_data.get("topics", [])}
 
-            score = self._calculate_search_score(query_terms, content, title, topics)
+            score = self._calculate_search_score(phrases, tokens(content), title_tokens, topics)
 
             if score > 0:
-                return {
+                return title_tokens == query_tokens, {
                     "id": conv_data["id"],
                     "title": conv_data["title"],
                     "date": conv_data["date"],
@@ -1000,17 +1006,24 @@ class ConversationMemoryServer:
                 index_data = json.loads(content)
 
             conversations = index_data.get("conversations", [])
-            query_terms = query.lower().split()
+            phrases = query_phrases(query)
+            if not phrases:
+                return []
+            query_tokens = tokens(query)
 
-            results = []
+            matches = []
             for conv_info in conversations:
-                result = await self._process_conversation_for_search(conv_info, query_terms)
-                if result:
-                    results.append(result)
+                match = await self._process_conversation_for_search(
+                    conv_info, phrases, query_tokens
+                )
+                if match:
+                    matches.append(match)
 
-            # Sort by score and return top results
-            results.sort(key=lambda x: x["score"], reverse=True)
-            return results[:limit]
+            # An exact title match outranks any score: a long document repeating
+            # the query's words must not bury the conversation the user named.
+            # The sort is stable, so equal ranks keep index (insertion) order.
+            matches.sort(key=lambda m: (m[0], m[1]["score"]), reverse=True)
+            return [result for _, result in matches[:limit]]
 
         except (OSError, ValueError, KeyError, TypeError) as e:
             return [{"error": f"Search failed: {str(e)}"}]
