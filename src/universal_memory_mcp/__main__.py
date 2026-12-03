@@ -13,6 +13,10 @@ def main() -> None:
         from .config import cli
 
         raise SystemExit(cli(sys.argv[2:]))
+    if sys.argv[1:2] == ["export"]:
+        from .exporters.cli import cli as export_cli
+
+        raise SystemExit(export_cli(sys.argv[2:]))
 
     from .server_fastmcp import main as run_server
 
