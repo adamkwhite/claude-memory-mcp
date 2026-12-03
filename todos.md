@@ -276,8 +276,8 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
 
 *Bulk import polish (medium):*
 - 2.4.2 progress UX with `tqdm` (currently periodic prints).
-- 2.4.3 import rollback / transactional writes in `ConversationMemoryServer.add_conversation`.
-- 2.4.4 persisted JSON validation report alongside imports.
+- ~~2.4.3 import rollback~~ — won't do (2026-12-02): per-conversation rollback already exists in `add_conversation`; a batch rollback means deleting committed conversations, which the append-only store forbids. The real risk after a partial import is duplicates on re-run (open question: resume/dedup).
+- ~~2.4.4 persisted JSON report~~ — done: `bulk_import_enhanced.py --report <file>`.
 
 *Export expansion (medium):*
 - CLI script `scripts/export_conversations.py` (argparse around exporters).
@@ -712,8 +712,8 @@ Transform this project from Claude-specific to universal AI assistant memory sys
 **2.4** Bulk Import Enhancement
 - [x] 2.4.1 Update bulk import scripts to detect format automatically — PR #112 (April 18, 2026); also fixed a latent broken import in the script and removed two redundant predecessor scripts in PR #113
 - [~] 2.4.2 Add progress reporting for large imports — partial: periodic prints land in PR #112; richer `tqdm` UX deferred
-- [ ] 2.4.3 Implement error handling and rollback for failed imports
-- [ ] 2.4.4 Add import statistics and validation reports — partial: per-format counts in summary land in PR #112; persisted JSON validation report deferred
+- [x] 2.4.3 ~~rollback for failed imports~~ — won't do: per-conversation rollback already exists in `add_conversation`; a batch rollback means deleting committed conversations, which the append-only store forbids. The real risk after a partial import is duplicates on re-run (open question: resume/dedup)
+- [x] 2.4.4 Add import statistics and validation reports — `--report <file>` writes the full summary and every error (2026-12-02)
 
 ### 3. **Configuration Enhancements (High Priority)**
 

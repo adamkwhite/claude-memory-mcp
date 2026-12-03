@@ -519,6 +519,20 @@ class EnhancedBulkImporter:
     # ------------------------------------------------------------------
     # Reporting
     # ------------------------------------------------------------------
+    def report(self) -> Dict[str, Any]:
+        """Machine-readable run summary, with every error (the printout shows 5)."""
+        return {
+            "dry_run": self.dry_run,
+            "detected": self.detection_result,
+            "importer_used": self.format_used,
+            "legacy_fallback": self.fallback_used,
+            "imported": self.imported_count,
+            "skipped": self.skipped_count,
+            "failed": self.failed_count,
+            "per_format": dict(sorted(self.platform_counts.items())),
+            "errors": list(self.errors),
+        }
+
     def print_summary(self) -> None:
         print()
         print("=" * 60)
@@ -617,6 +631,11 @@ Examples:
         help="Emit a progress line every N conversations (default: 25)",
     )
     parser.add_argument(
+        "--report",
+        type=Path,
+        help="Also write the run summary, with every error, to this JSON file",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         help="Enable verbose logging output",
@@ -645,17 +664,23 @@ async def main() -> int:
         progress_interval=args.progress_interval,
     )
 
+    rc = 0
     try:
         await importer.run(json_path, requested_format=args.format)
     except KeyboardInterrupt:
         print("Import interrupted by user")
     except Exception as exc:  # pragma: no cover - defensive
         print(f"Unexpected error: {exc}")
-        importer.print_summary()
-        return 1
+        importer.errors.append(f"Unexpected error: {exc}")
+        rc = 1
 
     importer.print_summary()
-    return 0
+    if args.report:
+        args.report.write_text(
+            json.dumps(importer.report(), indent=2, default=str) + "\n", encoding="utf-8"
+        )
+        print(f"Report written to {args.report}")
+    return rc
 
 
 if __name__ == "__main__":
