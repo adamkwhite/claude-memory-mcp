@@ -21,9 +21,13 @@ sweep exists for. Prevention for enumerable facts, sweep for behavioural ones.
 ## Current Status (December 2, 2026)
 
 **Branch**: `main`
-**Recent Work**: **0.1.3 released** (#279), shipping #278: search scores whole tokens instead of
-substrings, an exact title match ranks first, both search paths share one tokenizer
-(`search_terms.py`), and `add_conversation` returns `id` for read-after-write.
+**Recent Work**: **0.1.4 released** (#288): real ChatGPT exports import (#283),
+`universal-memory-mcp config show|init` (#284) and `export` (#286, incl. Markdown), drift-repair
+hints (#282). The console script now enters via `__main__.py`, which dispatches `config`/`export`
+before importing the server. Same day, 0.1.3 (#279) shipped #278: whole-token search scoring,
+exact title first, one shared tokenizer (`search_terms.py`), `add_conversation` returns `id`.
+Bulk import (repo script, not in the wheel) gained `--report` (#285) and re-run dedup on
+`custom_fields.source_id` (#287).
 Earlier (August 2026): SonarCloud debt cleared to zero (#232, via #238–#240/#244/#247) and
 `scripts/switch_mcp_config.py` added to repoint MCP configs at the published console script
 (#245/#246) — the #225 package move broke every config that launched the server as a loose file.
@@ -249,7 +253,7 @@ Windows failure is environmental, read this — the first run found a real bug i
 - ✅ **Async File I/O Migration**: Converted all synchronous file operations to async using aiofiles
 - ✅ **SonarCloud Quality Gates**: All code quality issues resolved, 80%+ coverage on new code
 - ✅ **Universal Memory Framework**: Complete architecture for multi-platform support
-- ✅ **ChatGPT Integration**: Production-ready with real export validation and jsonschema validation
+- ✅ **ChatGPT Integration**: imports real OpenAI exports (top-level list of `mapping` trees) since #283, 2026-12-02. Before that the importer accepted only a synthetic flat-`messages` shape and rejected every real export, despite this line calling it production-ready.
 - ✅ **SQLite FTS Search**: ~10x faster than linear JSON scan (measured, see README Performance section; the previously-claimed 4.4x was never actually measured — `scripts/benchmark_search.py` had unawaited async calls that silently timed coroutine construction instead of search, fixed in `fix/performance-truth`)
 - ✅ **CI/CD Pipeline**: GitHub Actions with SonarCloud integration fully operational
 
@@ -385,12 +389,11 @@ pip install pytest pytest-cov pytest-asyncio
 
 ## Testing Strategy
 
-**Test Suite Organization:**
-- `test_100_percent_coverage.py` - Essential for edge cases, error handling, and security validation. DO NOT remove.
-- `test_memory_server.py` - Functional testing of core memory server features
-- `test_direct_coverage.py` - Direct testing of server components
-- `test_fastmcp_coverage.py` - FastMCP-specific functionality testing
-- `test_server.py` - Integration testing of complete server functionality
+**Test Suite Organization:** `ls tests/ tests/*/` is the inventory. This section used to list five
+files and two of them (`test_direct_coverage.py`, `test_server.py`) no longer existed (found
+2026-12-02). Two worth knowing by name: `test_100_percent_coverage.py` (edge cases, error handling,
+security validation; DO NOT remove) and `test_storage_isolation.py` (guards the real store; if it
+fails, stop).
 
 **Coverage Monitoring:**
 - Local: Run `pytest tests/ --cov=src --cov-report=term`
@@ -620,10 +623,8 @@ This prevents back-and-forth in PRs due to test failures.
 - Achievement: 97.96% → 98.68% total coverage
 
 ### Test Modules for Coverage
-- `test_importerror_coverage.py` - ImportError exception paths
-- `test_json_exception_coverage.py` - JSON processing edge cases
-- `test_validator_edge_cases.py` - Input validation boundaries
-- `test_100_percent_coverage.py` - Comprehensive edge case testing
+Historical: the three dedicated modules this initiative created were later folded into other
+files and no longer exist. `test_100_percent_coverage.py` remains.
 
 ## Implementation Details
 

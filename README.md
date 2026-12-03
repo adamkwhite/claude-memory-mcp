@@ -89,9 +89,12 @@ python3 -m universal_memory_mcp.server_fastmcp  # from source
 
 #### Bulk Import
 ```bash
-# Import conversations from JSON export
-python3 scripts/bulk_import_enhanced.py your_conversations.json
+# Import conversations from JSON export (format auto-detected)
+python3 scripts/bulk_import_enhanced.py your_conversations.json --report import-report.json
 ```
+
+Re-running the same import is safe: conversations already in the store (matched on the source's
+own conversation ID) are skipped. `--report` keeps every error; the printed summary shows five.
 
 ## MCP Tools
 
@@ -297,21 +300,22 @@ See `docs/json-logging.md` for detailed JSON logging documentation.
 
 ```
 universal-memory-mcp/
-├── src/
-│   ├── server_fastmcp.py       # Main MCP server
-│   ├── conversation_memory.py  # Core memory engine + SQLite FTS5
-│   ├── format_detector.py      # Auto-detect AI platform format
+├── src/universal_memory_mcp/
+│   ├── __main__.py             # Console script: `config` / `export` subcommands, else the server
+│   ├── server_fastmcp.py       # MCP server and tool definitions
+│   ├── conversation_memory.py  # Core store: JSON files + index.json, JSON-scan search fallback
+│   ├── search_database.py      # SQLite FTS5 index and search
+│   ├── search_terms.py         # Tokenizer shared by both search paths
+│   ├── config.py               # Config loading (env > file > profile > default) + `config` CLI
+│   ├── migrate_to_sqlite.py    # Rebuild/backfill the SQLite index from the JSON store
+│   ├── format_detector.py      # Auto-detect an export's platform
 │   ├── validators.py           # Input validation
 │   ├── logging_config.py       # Structured logging (text/JSON)
-│   ├── importers/              # Platform-specific importers
-│   │   ├── chatgpt_importer.py
-│   │   ├── claude_importer.py
-│   │   ├── cursor_importer.py
-│   │   └── generic_importer.py
+│   ├── importers/              # ChatGPT, Claude, Cursor, generic
+│   ├── exporters/              # Universal JSON, ChatGPT, Markdown + `export` CLI
 │   └── schemas/                # JSON schema validation
-├── tests/                      # 435 tests, 98.68% coverage
-├── data/                       # Consolidated app data
-├── scripts/                    # Import and utility scripts
+├── tests/                      # `pytest -q | tail -1` for the current count
+├── scripts/                    # Bulk import and utility scripts (not in the PyPI package)
 └── docs/                       # Documentation
 ```
 

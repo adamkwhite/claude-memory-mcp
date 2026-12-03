@@ -19,7 +19,20 @@ historical handoffs. Substring counting was the deeper defect (`work` scored ins
   loose-file checkout with `CLAUDE_MEMORY_DISABLE_SQLITE=true`): `uv tool install
   universal-memory-mcp`, `scripts/switch_mcp_config.py --apply`, drop the SQLite off-switch,
   backfill with `migrate_to_sqlite.py --storage-path <store> --use-data-dir`, confirm
-  `get_search_stats` consistency is all-zero.
+  `get_search_stats` consistency is all-zero. Install unpinned (no `==`), and check with
+  `universal-memory-mcp config show` that `CLAUDE_MEMORY_DISABLE_SQLITE` no longer appears
+  under `environment_overrides`. Then search `Session Handoff - 2026-12-01 - Work`: it
+  should come back first.
+- [ ] **(Human) Restart the stale servers on this machine.** At wrap-up, three processes still
+  ran pre-0.1.4 code: a pismo `claude --resume e185c19b…` session from Nov 24 (`/mcp` there,
+  or exit it), and two started by WSL `/init` on Dec 1, i.e. a Windows app (Claude Desktop /
+  Codex) launching through `wsl`. Quit and relaunch that app; do not kill the processes, a
+  killed MCP server does not respawn. Re-list: `pgrep -af bin/universal-memory-mcp` and
+  compare start times to the binary's mtime.
+
+- [ ] **`scripts/import_workflow.sh` is broken**: it calls `scripts/analyze_json.py`, which no
+  longer exists (found 2026-12-02). Delete the wrapper (`docs/IMPORT_GUIDE.md` no longer
+  points to it) or repoint it at `bulk_import_enhanced.py --dry-run`.
 
 ## Recent Session (August 20, 2026)
 
@@ -35,8 +48,8 @@ two guard predicates, closed a coverage gap), #248 (install section 94 → 56 li
 
 - [x] **Cut a release when something user-visible lands.** Done 2026-12-02: **0.1.3** (#279,
   tag `v0.1.3`) shipped #278. Installed on the WSL machine, after finding the install was pinned
-  `==0.1.2` (see `CLAUDE.md`, "Confirm an upgrade with `uv tool list`"). **0.1.3 is spent; next
-  is 0.1.4.**
+  `==0.1.2` (see `CLAUDE.md`, "Confirm an upgrade with `uv tool list`"). 0.1.4 followed the
+  same day (#288). **0.1.4 is spent; next is 0.1.5.**
 - [ ] **Codex table name is still `claude-memory`** on the work machine, deliberately left.
   `switch_mcp_config.py` fixes the command but does not rename the Codex table, because that
   table owns four children (`.env`, three `.tools.*`) that would have to move with it. Purely
