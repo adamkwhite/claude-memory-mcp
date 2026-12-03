@@ -103,6 +103,8 @@ class EnhancedBulkImporter:
         self.format_used: Optional[str] = None
         self.fallback_used: bool = False
         self.conversation_titles: set = set()
+        self.duplicate_count = 0
+        self._known_source_ids: Optional[set] = None
 
     # ------------------------------------------------------------------
     # Public entry point
@@ -270,6 +272,18 @@ class EnhancedBulkImporter:
             )
             return
 
+        # The source's own conversation ID makes a re-run after a partial
+        # import skip what already landed. session_id is not usable here: it is
+        # a grouping key and can span several conversations.
+        custom_fields = dict(data.get("custom_fields") or {})
+        if data.get("platform_id"):
+            source_id = f"{data.get('platform') or platform_label}:{data['platform_id']}"
+            if source_id in self._source_ids():
+                self.duplicate_count += 1
+                return
+            custom_fields["source_id"] = source_id
+            self._source_ids().add(source_id)  # also catches repeats within one file
+
         title = self._unique_title(data.get("title") or "Imported Conversation")
         content = data.get("content") or ""
         date_str = data.get("date") or datetime.now(timezone.utc).isoformat()
@@ -287,8 +301,31 @@ class EnhancedBulkImporter:
             user_id=data.get("user_id"),
             tags=data.get("tags"),
             conversation_type=data.get("conversation_type"),
-            custom_fields=data.get("custom_fields"),
+            custom_fields=custom_fields or None,
         )
+
+    def _store_root(self) -> Path:
+        """Conversations dir: the server's, or the configured one in a dry run."""
+        if self.memory_server is not None:
+            return Path(self.memory_server.conversations_path)
+        from universal_memory_mcp.config import Config
+
+        storage = Config.load(validate=False).resolved_storage_path()
+        data_layout = storage / "data" / "conversations"
+        return data_layout if data_layout.exists() else storage / "conversations"
+
+    def _source_ids(self) -> set:
+        """Source IDs already in the store, read once per run from the JSON files."""
+        if self._known_source_ids is None:
+            self._known_source_ids = set()
+            for path in self._store_root().rglob("conv_*.json"):
+                try:
+                    fields = json.loads(path.read_text(encoding="utf-8")).get("custom_fields")
+                except (OSError, ValueError, AttributeError):
+                    continue
+                if isinstance(fields, dict) and fields.get("source_id"):
+                    self._known_source_ids.add(fields["source_id"])
+        return self._known_source_ids
 
     # ------------------------------------------------------------------
     # Legacy hand-rolled path (preserved for backward compatibility)
@@ -529,6 +566,7 @@ class EnhancedBulkImporter:
             "imported": self.imported_count,
             "skipped": self.skipped_count,
             "failed": self.failed_count,
+            "already_imported": self.duplicate_count,
             "per_format": dict(sorted(self.platform_counts.items())),
             "errors": list(self.errors),
         }
@@ -557,10 +595,12 @@ class EnhancedBulkImporter:
         if self.dry_run:
             print(f"Would import: {self.imported_count}")
             print(f"Would skip:   {self.skipped_count}")
+            print(f"Already in store: {self.duplicate_count}")
             print(f"Would fail:   {self.failed_count}")
         else:
             print(f"Imported: {self.imported_count}")
             print(f"Skipped:  {self.skipped_count}")
+            print(f"Already imported (skipped): {self.duplicate_count}")
             print(f"Failed:   {self.failed_count}")
 
         total_processed = self.imported_count + self.skipped_count + self.failed_count

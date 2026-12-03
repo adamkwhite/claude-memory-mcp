@@ -276,7 +276,7 @@ contents.** Count comparisons cannot see it, which is why each hid for months.
 
 *Bulk import polish (medium):*
 - 2.4.2 progress UX with `tqdm` (currently periodic prints).
-- ~~2.4.3 import rollback~~ — won't do (2026-12-02): per-conversation rollback already exists in `add_conversation`; a batch rollback means deleting committed conversations, which the append-only store forbids. The real risk after a partial import is duplicates on re-run (open question: resume/dedup).
+- ~~2.4.3 import rollback~~ — won't do (2026-12-02): per-conversation rollback already exists in `add_conversation`; a batch rollback means deleting committed conversations, which the append-only store forbids. The real risk after a partial import was duplicates on re-run, now handled: the bulk importer stores `custom_fields.source_id` (`platform:platform_id`) and skips IDs already in the store. Records imported before this have no `source_id` and are not matched; the legacy extractor has no stable ID, so it is not deduplicated.
 - ~~2.4.4 persisted JSON report~~ — done: `bulk_import_enhanced.py --report <file>`.
 
 *Export expansion (medium):*
